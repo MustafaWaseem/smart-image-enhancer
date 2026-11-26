@@ -1,0 +1,18 @@
+[project]
+name = "smart-image-enhancer"
+version = "1.0.0"
+description = "Sharpen, grayscale and compare images"
+requires-python = ">=3.10"
+dependencies = [
+  "flet==0.28.3",
+  "numpy",
+  "opencv-python",
+]
+
+[tool.flet]
+org = "com.smartenhancer"
+product = "Smart Image Enhancer"
+company = "Smart Enhancer"
+
+[tool.flet.app]
+path = "src"
