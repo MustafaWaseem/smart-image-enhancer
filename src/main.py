@@ -65,6 +65,7 @@ def main(page: ft.Page):
     page.theme_mode = ft.ThemeMode.LIGHT
     page.padding = 0
     page.scroll = ft.ScrollMode.AUTO
+    page.horizontal_alignment = ft.CrossAxisAlignment.STRETCH
 
     state = {"orig_img": None, "proc_img": None, "file_ext": ".png",
              "file_size_kb": 0.0, "orig_score": 0.0}
@@ -128,7 +129,7 @@ def main(page: ft.Page):
     )
 
     tabs = ft.Tabs(
-        selected_index=0, animation_duration=200, visible=False,
+        selected_index=0, animation_duration=200, visible=False, height=340,
         tabs=[
             ft.Tab(text="Side by Side", content=ft.Container(content=side_by_side_view, padding=10)),
             ft.Tab(text="Original", content=ft.Container(content=img_orig_view, padding=10, alignment=ft.alignment.center)),
@@ -190,50 +191,50 @@ def main(page: ft.Page):
     for ctl in (op_radio, method_dropdown, strength_slider, amount_slider, sigma_slider):
         ctl.on_change = process_and_refresh
 
+    def show_error(msg):
+        status_text.value = msg
+        status_text.color = ft.Colors.RED
+        page.update()
+
     def on_file_picked(e: ft.FilePickerResultEvent):
-        if not e.files:
-            return
-        file_path = e.files[0].path
-        if not file_path:
-            status_text.value = "Error: File path nahi mila."
-            status_text.color = ft.Colors.RED
-            page.update()
-            return
-        ext = os.path.splitext(file_path)[1].lower()
-        if ext not in (".jpg", ".jpeg", ".png"):
-            status_text.value = "Error: Sirf JPG, JPEG ya PNG upload karein!"
-            status_text.color = ft.Colors.RED
-            page.update()
-            return
+        try:
+            if not e.files:
+                return
+            f = e.files[0]
+            if not f.path:
+                show_error("Error: File ka path nahi mila.")
+                return
 
-        img = cv2.imread(file_path)
-        if img is None:
-            status_text.value = "Error: File kharab hai ya read nahi ho saki!"
-            status_text.color = ft.Colors.RED
-            page.update()
-            return
+            data = np.fromfile(f.path, dtype=np.uint8)
+            img = cv2.imdecode(data, cv2.IMREAD_COLOR)
+            if img is None:
+                show_error("Error: Image read nahi hui. JPG ya PNG try karein.")
+                return
 
-        h, w = img.shape[:2]
-        if w > 1080:
-            scale = 1080 / w
-            img = cv2.resize(img, (1080, int(h * scale)))
             h, w = img.shape[:2]
+            if w > 1080:
+                scale = 1080 / w
+                img = cv2.resize(img, (1080, int(h * scale)))
+                h, w = img.shape[:2]
 
-        state["orig_img"] = img
-        state["file_ext"] = ".jpg" if ext in (".jpg", ".jpeg") else ".png"
-        state["file_size_kb"] = os.path.getsize(file_path) / 1024.0
-        state["orig_score"] = compute_sharpness(img)
+            ext = os.path.splitext(f.name)[1].lower()
+            state["orig_img"] = img
+            state["file_ext"] = ".jpg" if ext in (".jpg", ".jpeg") else ".png"
+            state["file_size_kb"] = os.path.getsize(f.path) / 1024.0
+            state["orig_score"] = compute_sharpness(img)
 
-        card_res.value = f"{w}x{h}"
-        b64 = img_to_base64(img, state["file_ext"])
-        img_orig_view.src_base64 = b64
-        img_side_orig.src_base64 = b64
-        img_orig_view.visible = True
-        tabs.visible = True
-        btn_save.disabled = False
-        status_text.value = f"Loaded: {e.files[0].name}"
-        status_text.color = ft.Colors.GREEN_700
-        process_and_refresh()
+            card_res.value = f"{w}x{h}"
+            b64 = img_to_base64(img, state["file_ext"])
+            img_orig_view.src_base64 = b64
+            img_side_orig.src_base64 = b64
+            img_orig_view.visible = True
+            tabs.visible = True
+            btn_save.disabled = False
+            status_text.value = f"Loaded: {f.name}"
+            status_text.color = ft.Colors.GREEN_700
+            process_and_refresh()
+        except Exception as ex:
+            show_error(f"Error: {ex}")
 
     def on_save_click(e):
         if state["proc_img"] is None:
@@ -252,7 +253,7 @@ def main(page: ft.Page):
         "Upload Image", icon=ft.Icons.UPLOAD_FILE,
         bgcolor="#800000", color=ft.Colors.WHITE,
         on_click=lambda _: upload_picker.pick_files(
-            allow_multiple=False, allowed_extensions=["jpg", "jpeg", "png"]
+            allow_multiple=False, file_type=ft.FilePickerFileType.IMAGE
         ),
     )
     btn_save = ft.ElevatedButton(
